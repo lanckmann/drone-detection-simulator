@@ -29,8 +29,9 @@ CameraReading simulateCamera(const CameraConfig& config, const std::vector<Drone
     for (const auto& drone : drones) {
         double dist = distance3D(SENSOR_ORIGIN, drone.position);
         if (dist > config.range * visFactor) continue;
-        double azimuth = std::abs(azimuthBetween(SENSOR_ORIGIN, drone.position));
-        if (azimuth > fovRad / 2) continue;
+        // Signed: the sign says which half of the image the drone is in.
+        double azimuth = azimuthBetween(SENSOR_ORIGIN, drone.position);
+        if (std::abs(azimuth) > fovRad / 2) continue;
         if (randomDouble() < config.occlusionProbability) continue;
 
         double angularSize = drone.config.size / dist;
@@ -58,8 +59,8 @@ CameraReading simulateCamera(const CameraConfig& config, const std::vector<Drone
         if (d.type == DisturbanceType::Noise) continue;
         double dist = distance3D(SENSOR_ORIGIN, d.position);
         if (dist > config.range * visFactor * 0.8) continue;
-        double azimuth = std::abs(azimuthBetween(SENSOR_ORIGIN, d.position));
-        if (azimuth > fovRad / 2) continue;
+        double azimuth = azimuthBetween(SENSOR_ORIGIN, d.position);
+        if (std::abs(azimuth) > fovRad / 2) continue;
         double angularSize = d.size / dist;
         double pixelSize = angularSize * (config.resolution.x / fovRad);
         if (pixelSize < 2) continue;

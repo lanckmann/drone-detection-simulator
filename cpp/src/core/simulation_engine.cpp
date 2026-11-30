@@ -17,6 +17,31 @@
 
 namespace sim {
 
+static DroneType strToDroneType(const std::string& t) {
+    if (t == "micro") return DroneType::Micro;
+    if (t == "quadcopter") return DroneType::Quadcopter;
+    if (t == "fast") return DroneType::Fast;
+    if (t == "autonomous") return DroneType::Autonomous;
+    if (t == "swarm") return DroneType::Swarm;
+    if (t == "jammer") return DroneType::Jammer;
+    if (t == "biomimetic") return DroneType::Biomimetic;
+    return DroneType::Quadcopter;
+}
+
+// A "swarm" spawn already creates several drones, so its count is not multiplied again.
+static void spawnScenarioDrones(SimulationState& s, const ScenarioDroneSpawn& ds, double time) {
+    int calls = ds.type == "swarm" ? 1 : ds.count;
+    for (int i = 0; i < calls; ++i) {
+        auto spawned = spawnDrone(strToDroneType(ds.type), time);
+        if (ds.isJammer) {
+            for (const auto& d : spawned)
+                s.advanced.jammerDrones.push_back(createJammerDrone(d, ds.jammingType));
+        } else {
+            s.drones.insert(s.drones.end(), spawned.begin(), spawned.end());
+        }
+    }
+}
+
 SimulationState createInitialState() {
     SimulationState s;
     s.environment = createEnvironment(EnvironmentType::Urban, TimeOfDay::Day, WeatherCondition::Clear);
@@ -70,6 +95,31 @@ SimulationState tick(const SimulationState& state, double realDt) {
             if (isBirdInBounds(u)) updated.push_back(u);
         }
         s.advanced.birds = updated;
+    }
+
+    // Scenario: release the entities whose delay elapsed during this step
+    if (s.advanced.activeScenario) {
+        const double before = s.advanced.scenarioElapsed;
+        s.advanced.scenarioElapsed += dt;
+        const double now = s.advanced.scenarioElapsed;
+        const ScenarioConfig scenario = *s.advanced.activeScenario;
+        for (const auto& ds : scenario.drones) {
+            if (ds.delay > before && ds.delay <= now) {
+                spawnScenarioDrones(s, ds, s.time.elapsed);
+                SimulationEvent evt;
+                evt.id = "evt-" + generateId();
+                evt.timestamp = s.time.elapsed;
+                evt.type = "scenario_event";
+                evt.message = "Scenario: " + ds.type + " entre dans la zone";
+                s.events.push_back(evt);
+            }
+        }
+        for (const auto& bs : scenario.birds) {
+            if (bs.delay > before && bs.delay <= now) {
+                auto newBirds = spawnBirds(bs.species, bs.behavior, bs.count);
+                s.advanced.birds.insert(s.advanced.birds.end(), newBirds.begin(), newBirds.end());
+            }
+        }
     }
 
     // Compute jamming effects
@@ -285,27 +335,9 @@ SimulationState activateScenario(const SimulationState& /*state*/, const Scenari
     s.disturbances = generateDisturbances(s.environment, s.time);
     s.advanced.activeScenario = scenario;
 
-    // Map string to DroneType
-    auto strToDroneType = [](const std::string& t) -> DroneType {
-        if (t == "micro") return DroneType::Micro;
-        if (t == "quadcopter") return DroneType::Quadcopter;
-        if (t == "fast") return DroneType::Fast;
-        if (t == "autonomous") return DroneType::Autonomous;
-        if (t == "swarm") return DroneType::Swarm;
-        if (t == "jammer") return DroneType::Jammer;
-        if (t == "biomimetic") return DroneType::Biomimetic;
-        return DroneType::Quadcopter;
-    };
-
+    // Entities with no delay enter now; the others are released by tick().
     for (const auto& ds : scenario.drones) {
-        if (ds.delay > 0) continue; // Delayed spawns not yet implemented in console
-        auto spawned = spawnDrone(strToDroneType(ds.type), 0);
-        if (ds.isJammer) {
-            for (const auto& d : spawned)
-                s.advanced.jammerDrones.push_back(createJammerDrone(d, ds.jammingType));
-        } else {
-            s.drones.insert(s.drones.end(), spawned.begin(), spawned.end());
-        }
+        if (ds.delay <= 0) spawnScenarioDrones(s, ds, 0);
     }
 
     for (const auto& bs : scenario.birds) {

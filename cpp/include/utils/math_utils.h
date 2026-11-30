@@ -88,6 +88,11 @@ inline std::mt19937& rng() {
     return gen;
 }
 
+// Same seed, same simulation: used by the batch mode and by the CI run.
+inline void seedRng(unsigned int seed) {
+    rng().seed(seed);
+}
+
 inline double gaussianNoise(double mean = 0.0, double stddev = 1.0) {
     std::normal_distribution<double> d(mean, stddev);
     return d(rng());

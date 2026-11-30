@@ -160,7 +160,85 @@ static void printMenu() {
     std::cout << "> ";
 }
 
-int main() {
+// Batch mode: run one scenario with a fixed time step and no display, then print a
+// summary. With the same seed the output is identical from one run to the next.
+static int runBatch(int scenarioIndex, double duration, unsigned int seed) {
+    const auto& scenarios = getPredefinedScenarios();
+    if (scenarioIndex < 1 || scenarioIndex > static_cast<int>(scenarios.size())) {
+        std::cerr << "Scenario inconnu : " << scenarioIndex << " (1 a " << scenarios.size() << ")\n";
+        return 2;
+    }
+    seedRng(seed);
+    SimulationState state = activateScenario(createInitialState(), scenarios[scenarioIndex - 1]);
+    const double dt = 0.05;
+    const int steps = static_cast<int>(duration / dt);
+    size_t maxDrones = 0;
+    for (int i = 0; i < steps; ++i) {
+        state = tick(state, dt);
+        maxDrones = std::max(maxDrones, state.drones.size() + state.advanced.jammerDrones.size());
+    }
+    int activeTracks = 0;
+    for (const auto& t : state.tracks) {
+        if (t.isActive) ++activeTracks;
+    }
+
+    std::cout << std::fixed << std::setprecision(4);
+    std::cout << "scenario=" << scenarios[scenarioIndex - 1].name << "\n";
+    std::cout << "seed=" << seed << " duration=" << duration << "\n";
+    std::cout << "drones_max=" << maxDrones << "\n";
+    std::cout << "drones_end=" << state.drones.size() + state.advanced.jammerDrones.size() << "\n";
+    std::cout << "birds_end=" << state.advanced.birds.size() << "\n";
+    std::cout << "tracks_active=" << activeTracks << "\n";
+    std::cout << "true_positives=" << state.metrics.truePositives << "\n";
+    std::cout << "false_positives=" << state.metrics.falsePositives << "\n";
+    std::cout << "false_negatives=" << state.metrics.falseNegatives << "\n";
+    std::cout << "detection_rate=" << state.metrics.detectionRate << "\n";
+    std::cout << "false_positive_rate=" << state.metrics.falsePositiveRate << "\n";
+    return 0;
+}
+
+static void printUsage() {
+    std::cout << "Usage:\n"
+              << "  drone_sim                                  mode interactif\n"
+              << "  drone_sim --scenario N [--duration S] [--seed X]\n"
+              << "                                             mode batch, sans affichage\n"
+              << "  drone_sim --list                           liste les scenarios\n";
+}
+
+int main(int argc, char** argv) {
+    int scenarioIndex = 0;
+    double duration = 60.0;
+    unsigned int seed = 1;
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--help" || arg == "-h") {
+            printUsage();
+            return 0;
+        }
+        if (arg == "--list") {
+            const auto& all = getPredefinedScenarios();
+            for (size_t k = 0; k < all.size(); ++k) std::cout << (k + 1) << "  " << all[k].name << "\n";
+            return 0;
+        }
+        if (i + 1 >= argc) {
+            printUsage();
+            return 2;
+        }
+        try {
+            if (arg == "--scenario") scenarioIndex = std::stoi(argv[++i]);
+            else if (arg == "--duration") duration = std::stod(argv[++i]);
+            else if (arg == "--seed") seed = static_cast<unsigned int>(std::stoul(argv[++i]));
+            else {
+                printUsage();
+                return 2;
+            }
+        } catch (const std::exception&) {
+            printUsage();
+            return 2;
+        }
+    }
+    if (scenarioIndex != 0) return runBatch(scenarioIndex, duration, seed);
+
     std::cout << "\033[1;36m================================================\033[0m\n";
     std::cout << "\033[1;37m  DRONE DETECTION SIMULATOR - C++ Edition\033[0m\n";
     std::cout << "\033[1;36m================================================\033[0m\n\n";
