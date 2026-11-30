@@ -1,381 +1,133 @@
-# Simulateur de Détection de Drones Avancé
+# Simulateur de détection de drones
 
-Simulateur réaliste de détection de drones avec fusion multi-capteurs, classification avancée, brouillage, et interception. Disponible en **version web (React/TypeScript)** et **version native (C++)**.
+Un banc d'essai logiciel pour une chaîne de détection de drones : des capteurs simulés observent une zone, leurs détections sont fusionnées, suivies dans le temps, classées, puis éventuellement suivies d'une interception. On y fait entrer des drones, des oiseaux et des brouilleurs, et on regarde ce que la chaîne en conclut.
 
-## 🎯 Fonctionnalités
+Le projet existe en deux versions qui partagent la même architecture : une application web (React et TypeScript) avec vue de scène, vue radar et tableaux de mesures, et un programme console en C++17.
 
-### Capteurs Simulés
-- **Caméra RGB** - Détection visuelle avec FOV 120°, résolution 1920×1080
-- **Caméra thermique** - Détection par signature thermique
-- **Capteur acoustique** - Analyse des signatures sonores des moteurs
-- **Radar** - Détection par RCS et effet Doppler
-- **LiDAR** - Nuages de points 3D
-- **Capteur RF** (optionnel) - Détection des émissions radio
+C'est un simulateur pédagogique. Les modèles de capteurs sont volontairement simples et n'ont pas été calés sur du matériel réel : il sert à comprendre comment les étages s'enchaînent et où ils se trompent, pas à prédire les performances d'un système.
 
-### Fonctionnalités Avancées
-- **Fusion multi-capteurs** - Corrélation spatiale des détections
-- **Suivi de pistes** - Algorithme de type Kalman avec association nearest-neighbor
-- **Classification intelligente** - Distinction drone classique / jammer / biomimétique / oiseau
-- **Drones brouilleurs** - 5 types de brouillage (broadband, intermittent, directionnel, command_link, GPS)
-- **Drones biomimétiques** - Imitation du vol d'oiseaux
-- **Oiseaux réalistes** - 6 espèces avec 6 comportements naturels
-- **Système d'interception** - 6 actions (alerte, poursuite, verrouillage, neutralisation)
-- **Scénarios prédéfinis** - 7 scénarios de test
-- **Métriques avancées** - Taux de confusion, robustesse au brouillage, succès d'interception
-
----
-
-## 🌐 Version Web (React + TypeScript)
-
-### Prérequis
-- **Node.js** 18+ et npm/yarn
-- Navigateur moderne (Chrome, Firefox, Edge)
-
-### Installation
-
-```bash
-# Installer les dépendances
-npm install
-```
-
-### Lancement
-
-```bash
-# Mode développement avec hot reload
-npm run dev
-
-# Le serveur démarre sur http://localhost:5173
-# (ou http://localhost:3000 si configuré)
-```
-
-### Build de production
-
-```bash
-# Compiler pour la production
-npm run build
-
-# Prévisualiser le build
-npm run preview
-```
-
-### Utilisation Web
-
-1. **Démarrer la simulation** - Cliquez sur "Démarrer" dans le panneau de contrôle
-2. **Ajouter des drones** - Sélectionnez le type (quadcopter, fixed_wing, jammer, biomimetic) et cliquez "Spawn Drone"
-3. **Configurer l'environnement** - Ajustez la météo, visibilité, vent
-4. **Activer/désactiver les capteurs** - Toggles dans le panneau de contrôle
-5. **Lancer des scénarios** - Panneau "Advanced Features" → sélectionner un scénario
-6. **Ajouter des menaces** - Spawn jammer drones ou oiseaux
-7. **Interception** - Activer l'auto-engagement ou lancer manuellement
-8. **Visualiser** - Vue scène 3D, radar circulaire, métriques en temps réel
-
-#### Raccourcis clavier
-- **Espace** - Pause/Reprendre
-- **R** - Reset simulation
-- **+/-** - Ajuster vitesse de simulation
-
----
-
-## 💻 Version C++ (Native)
-
-### Prérequis
-- **CMake** 3.15+
-- **Compilateur C++17** (GCC 9+, Clang 10+, MSVC 2019+)
-- Linux, macOS ou Windows
-
-### Compilation
-
-```bash
-cd cpp
-
-# Créer le répertoire de build
-mkdir -p build
-cd build
-
-# Configurer avec CMake
-cmake ..
-
-# Compiler
-cmake --build . -j$(nproc)
-
-# L'exécutable est généré : ./drone_simulator
-```
-
-### Compilation optimisée (Release)
-
-```bash
-cmake -DCMAKE_BUILD_TYPE=Release ..
-cmake --build . -j$(nproc)
-```
-
-### Lancement
-
-```bash
-# Depuis le répertoire build/
-./drone_simulator
-```
-
-### Utilisation C++
-
-Le simulateur C++ fonctionne en **mode console interactif** :
+## La chaîne
 
 ```
-=== Simulateur de Détection de Drones ===
-1. Démarrer simulation libre
-2. Charger un scénario prédéfini
-3. Configuration personnalisée
-4. Quitter
-Choix: 
+drones, oiseaux, brouilleurs
+        |
+  6 capteurs simulés      caméra, thermique, acoustique, radar, lidar, RF
+        |
+  détection par capteur   une position estimée et une confiance par contact
+        |
+  fusion                  regroupe les contacts qui désignent le même objet
+        |
+  suivi                   pistes, lissage alpha-bêta de la position et de la vitesse
+        |
+  classification          drone, oiseau, drone biomimétique, brouilleur
+        |
+  interception            poursuite, verrouillage, drone défenseur, neutralisation électronique
 ```
 
-#### Menu principal
-1. **Simulation libre** - Contrôle manuel complet
-2. **Scénarios prédéfinis** - 7 scénarios de test automatiques
-3. **Configuration** - Personnaliser environnement et capteurs
-4. **Quitter** - Sortir du programme
+Les mesures sont calculées par rapport à la vérité du simulateur : taux de détection, fausses alarmes, erreur de localisation, résultats par capteur.
 
-#### Commandes en simulation
-- `spawn <type>` - Ajouter un drone (quadcopter, fixed_wing, jammer, biomimetic)
-- `bird <species> <count>` - Ajouter des oiseaux (pigeon, seagull, crow, hawk, eagle, sparrow)
-- `intercept <track_id>` - Lancer une interception
-- `env <param> <value>` - Modifier l'environnement (weather, visibility, wind)
-- `sensor <name> <on|off>` - Activer/désactiver un capteur
-- `stats` - Afficher les statistiques détaillées
-- `pause` - Mettre en pause
-- `resume` - Reprendre
-- `reset` - Réinitialiser
-- `quit` - Quitter
+## Version web
 
-#### Exemple de session
+Il faut Node.js 20 ou plus récent.
 
-```bash
-./drone_simulator
-> 2                          # Charger un scénario
-> 3                          # Scénario "Jamming Robustness"
-[Simulation démarre automatiquement]
-> stats                      # Voir les métriques
-> intercept track-001        # Intercepter une piste
-> quit
-```
-
----
-
-## 📊 Architecture du Projet
-
-```
-simulator/
-├── src/                          # Code TypeScript (Web)
-│   ├── types/                    # Définitions de types
-│   │   ├── index.ts             # Types de base
-│   │   └── advanced.ts          # Types avancés
-│   ├── engine/                   # Moteur de simulation
-│   │   ├── SimulationEngine.ts  # Boucle principale
-│   │   ├── sensors/             # Modules capteurs
-│   │   ├── detection.ts         # Pipeline de détection
-│   │   ├── fusion.ts            # Fusion multi-capteurs
-│   │   ├── tracking.ts          # Suivi de pistes
-│   │   ├── classification.ts    # Classification avancée
-│   │   ├── jamming.ts           # Système de brouillage
-│   │   ├── birds.ts             # Simulation d'oiseaux
-│   │   ├── interception.ts      # Système d'interception
-│   │   ├── scenarios.ts         # Scénarios prédéfinis
-│   │   └── advancedMetrics.ts   # Métriques avancées
-│   ├── components/               # Composants React UI
-│   │   ├── SceneView.tsx        # Vue 3D principale
-│   │   ├── RadarView.tsx        # Radar circulaire
-│   │   ├── ControlPanel.tsx     # Panneau de contrôle
-│   │   ├── SensorPanel.tsx      # État des capteurs
-│   │   ├── TracksPanel.tsx      # Liste des pistes
-│   │   ├── MetricsPanel.tsx     # Métriques de performance
-│   │   ├── EventLog.tsx         # Journal d'événements
-│   │   └── AdvancedPanel.tsx    # Fonctionnalités avancées
-│   └── App.tsx                   # Application principale
-├── cpp/                          # Code C++ (Native)
-│   ├── include/                  # Headers
-│   │   ├── core/                # Types et moteur principal
-│   │   ├── utils/               # Utilitaires mathématiques
-│   │   ├── environment/         # Environnement
-│   │   ├── entities/            # Drones et oiseaux
-│   │   ├── sensors/             # Capteurs
-│   │   ├── detection/           # Détection
-│   │   ├── fusion/              # Fusion
-│   │   ├── tracking/            # Suivi
-│   │   ├── jamming/             # Brouillage
-│   │   ├── classification/      # Classification
-│   │   ├── interception/        # Interception
-│   │   ├── scenarios/           # Scénarios
-│   │   └── metrics/             # Métriques
-│   ├── src/                      # Implémentations
-│   └── CMakeLists.txt           # Configuration CMake
-├── package.json                  # Dépendances npm
-├── vite.config.ts               # Configuration Vite
-├── tsconfig.json                # Configuration TypeScript
-├── tailwind.config.js           # Configuration Tailwind CSS
-└── README.md                    # Ce fichier
-```
-
----
-
-## 🔧 Configuration
-
-### Paramètres de Simulation
-
-#### Environnement
-- **Weather** - clear, cloudy, rainy, foggy
-- **Visibility** - 0-10000m
-- **Wind** - Vecteur 3D (x, y, z) en m/s
-- **Time of day** - Heure de la journée (0-24)
-
-#### Capteurs
-Chaque capteur peut être activé/désactivé et configuré :
-- **Range** - Portée maximale
-- **Noise level** - Niveau de bruit
-- **Sensitivity** - Seuil de détection
-- Paramètres spécifiques (FOV, résolution, fréquences, etc.)
-
-#### Drones
-- **Type** - quadcopter, fixed_wing, helicopter, jammer, biomimetic
-- **Speed** - 5-30 m/s
-- **Size** - 0.3-2.0 m
-- **RCS** - 0.001-0.1 m²
-- **Thermal signature** - 0.3-1.0
-- **Acoustic level** - 0.5-1.0
-- **RF emission** - true/false
-
----
-
-## 📈 Métriques Évaluées
-
-### Métriques de Base
-- **Detection Rate** - Pourcentage de drones détectés
-- **False Positive Rate** - Taux de fausses alarmes
-- **Localization Error** - Erreur moyenne de position (m)
-- **Track Continuity** - Durée moyenne des pistes (s)
-
-### Métriques Avancées
-- **Bird/Drone Confusion** - Taux de confusion oiseau ↔ drone
-- **Jammer Detection Rate** - Taux de détection des brouilleurs
-- **Jamming Robustness** - Performance sous brouillage
-- **Classification Accuracy** - Précision de classification
-- **Interception Success Rate** - Taux de succès d'interception
-- **Response Time** - Temps de réponse moyen (s)
-
----
-
-## 🧪 Scénarios de Test
-
-1. **Basic Detection** - Test de détection simple
-2. **Multi-Drone Swarm** - Essaim de 5 drones
-3. **Jamming Robustness** - Résistance au brouillage
-4. **Bird Confusion** - Confusion avec oiseaux
-5. **Biomimetic Challenge** - Drones biomimétiques
-6. **Full Spectrum** - Tous types de menaces
-7. **Interception Test** - Test du système d'interception
-
----
-
-## 🐛 Dépannage
-
-### Version Web
-
-**Erreur de port occupé**
-```bash
-# Changer le port dans vite.config.ts
-server: { port: 3001 }
-```
-
-**Erreurs TypeScript**
 ```bash
 npm install
-npx tsc --noEmit
+npm run dev      # http://localhost:3000
 ```
 
-**Hot reload ne fonctionne pas**
+Dans le panneau de gauche : ajouter des drones un par un, changer l'environnement (lieu, heure, météo), activer ou couper chaque capteur, ou lancer l'un des sept scénarios. Le journal d'événements s'exporte en JSON.
+
+## Version C++
+
+Il faut CMake 3.16 ou plus récent et un compilateur C++17.
+
 ```bash
-# Redémarrer le serveur
-npm run dev
+cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/drone_sim                    # mode interactif, menu au clavier
 ```
 
-### Version C++
+Le mode batch joue un scénario sans affichage, à pas de temps fixe, et imprime un résumé :
 
-**Erreur de compilation**
 ```bash
-# Vérifier la version du compilateur
-g++ --version  # GCC 9+
-clang++ --version  # Clang 10+
-
-# Nettoyer et recompiler
-rm -rf build
-mkdir build && cd build
-cmake .. && cmake --build .
+./build/drone_sim --list
+./build/drone_sim --scenario 6 --duration 30 --seed 7
 ```
 
-**Erreur de linking**
+```
+scenario=Brouillage perturbant la detection
+seed=7 duration=30.0000
+drones_max=5
+tracks_active=11
+detection_rate=0.9945
+false_positive_rate=0.1427
+...
+```
+
+Avec la même graine, la sortie est identique d'une exécution à l'autre.
+
+## Scénarios
+
+| N° | Scénario | Ce qu'il met à l'épreuve |
+|---|---|---|
+| 1 | Intrusion d'un drone brouilleur | détecter malgré le brouillage du radar et de la RF |
+| 2 | Oiseaux et drones biomimétiques | distinguer un drone qui imite un oiseau |
+| 3 | Essaim mixte | suivre plusieurs cibles au milieu d'une volée |
+| 4 | Drone autonome sans émission RF | détecter sans le capteur RF |
+| 5 | Interception d'un drone rapide | enchaîner détection, suivi et interception |
+| 6 | Brouillage multiple | tenir avec deux brouilleurs actifs |
+| 7 | Drone biomimétique furtif | classer une cible à faible signature |
+
+Chaque scénario fait entrer ses drones et ses oiseaux à des instants précis.
+
+## Tests
+
 ```bash
-# Vérifier que tous les .cpp sont listés dans CMakeLists.txt
+npm test
 ```
 
-**Segmentation fault**
-```bash
-# Compiler en mode debug
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-cmake --build .
-gdb ./drone_simulator
+Tout le hasard du moteur passe par un générateur à graine (`src/engine/random.ts`), ce qui rend une simulation rejouable à l'identique et donc testable. Les 49 tests couvrent :
+
+- la reproductibilité : même graine, même simulation ;
+- les scénarios : chacun fait entrer tous ses drones à l'heure prévue et tourne 30 s sans valeur invalide ;
+- la fusion : une caméra se rattache au contact radar de même direction, pas à un autre ;
+- la caméra : un drone à gauche est vu à gauche, direction retrouvée à 4° près ;
+- le suivi : sur une scène sans oiseaux, deux drones donnent deux pistes.
+
+L'intégration continue lance ces tests, construit l'application web, compile le C++ avec `-Werror`, joue les sept scénarios en mode batch et vérifie le déterminisme.
+
+## Défauts corrigés en écrivant les tests
+
+Ces trois défauts existaient dans le code d'origine ; chacun a maintenant un test qui échoue si on le réintroduit.
+
+1. **Les scénarios ne faisaient entrer aucun drone.** La file des entrées différées était construite mais jamais lue. Six scénarios sur sept n'affichaient que des oiseaux.
+2. **La caméra voyait à droite les drones situés à gauche.** La projection prenait la valeur absolue de l'azimut. L'élévation était aussi relue avec un facteur 0,56.
+3. **Un même drone produisait plusieurs pistes.** La fusion comparait des positions en trois dimensions, alors que la caméra, le thermique et l'acoustique ne mesurent pas la distance et la devinent mal. Elle rattache maintenant ces capteurs par ce qu'ils mesurent bien (direction, décalage latéral, relèvement). Sur 8 graines et 16 drones, le total passe de 22 à 18 pistes pour des quadricoptères et de 33 à 19 pour des drones rapides.
+
+## Limites connues
+
+- La version C++ a reçu les corrections 1 et 2, pas la 3 : sa fusion compare encore des positions, et elle produit nettement plus de pistes que de cibles.
+- Il reste des pistes en double dans la version web quand le radar manque une cible pendant quelques pas.
+- Le suivi est un filtre alpha-bêta à association au plus proche voisin. Il n'y a ni filtre de Kalman ni confirmation de piste.
+- Les oiseaux et avions de passage générés par l'environnement sont pistés comme le reste ; c'est la classification qui les écarte. Le compteur de pistes de l'interface les inclut.
+- Les tests portent sur le moteur. L'interface React n'a pas de tests automatisés.
+
+## Organisation
+
+```
+src/engine/            moteur de simulation (TypeScript)
+  sensors/             un fichier par capteur
+  detection.ts         contacts -> détections
+  fusion.ts            regroupement entre capteurs
+  tracking.ts          pistes
+  classification.ts    type de cible
+  interception.ts      contre-mesures
+  scenarios.ts         les sept scénarios
+  __tests__/           tests
+src/components/        interface React
+cpp/                   version console, même découpage
 ```
 
----
+## Licence
 
-## 🚀 Améliorations Futures
-
-- [ ] Interface graphique native (Qt/GTK)
-- [ ] Export des résultats en JSON/CSV
-- [ ] Replay de simulations
-- [ ] Support multi-threading
-- [ ] Intégration avec ROS (Robot Operating System)
-- [ ] API REST pour contrôle distant
-- [ ] Visualisation 3D avancée (OpenGL/Vulkan)
-- [ ] Machine learning pour classification
-- [ ] Support de cartes géographiques réelles
-
----
-
-## 📝 Licence
-
-Projet privé - Tous droits réservés
-
----
-
-## 👤 Auteur
-
-Développé avec Cascade AI
-
----
-
-## 📞 Support
-
-Pour toute question ou problème :
-1. Vérifier la section Dépannage
-2. Consulter les logs de simulation
-3. Tester avec un scénario simple
-4. Vérifier la configuration des capteurs
-
----
-
-## 🔄 Changelog
-
-### Version 2.0 (Actuelle)
-- ✅ Correction majeure du pipeline de détection
-- ✅ FOV caméra élargi à 120°
-- ✅ Formules de back-projection corrigées
-- ✅ Seuils de fusion et tracking optimisés
-- ✅ Boost de confiance sur tous les capteurs
-- ✅ Taux de détection amélioré de 300%
-
-### Version 1.0
-- ✅ Système de base avec 6 capteurs
-- ✅ Fusion multi-capteurs
-- ✅ Suivi de pistes
-- ✅ Fonctionnalités avancées (jamming, birds, classification, interception)
-- ✅ 7 scénarios prédéfinis
-- ✅ Migration complète vers C++
-- ✅ Interface web React
+Tous droits réservés.

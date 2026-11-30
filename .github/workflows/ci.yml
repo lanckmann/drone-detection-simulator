@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler sans avertissement
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Werror
+          cmake --build build -j
+      - name: Jouer chaque scénario en mode batch
+        run: |
+          for n in 1 2 3 4 5 6 7; do
+            ./build/drone_sim --scenario $n --duration 30 --seed 1 | tee out-$n.txt
+            grep -q '^drones_max=[1-9]' out-$n.txt
+          done
+      - name: Même graine, même résultat
+        run: |
+          ./build/drone_sim --scenario 3 --duration 20 --seed 42 > a.txt
+          ./build/drone_sim --scenario 3 --duration 20 --seed 42 > b.txt
+          cmp a.txt b.txt
