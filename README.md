@@ -130,4 +130,4 @@ cpp/                   version console, même découpage
 
 ## Licence
 
-Tous droits réservés.
+MIT. Voir [LICENSE](LICENSE).
