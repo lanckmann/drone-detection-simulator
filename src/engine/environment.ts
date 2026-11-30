@@ -1,3 +1,4 @@
+import { random } from './random';
 import {
   EnvironmentConfig, EnvironmentType, TimeOfDay, WeatherCondition,
   Disturbance, Vec3, SimulationTime
@@ -83,7 +84,7 @@ export function generateDisturbances(
   const count = Math.floor(randomInRange(2, 8));
 
   for (let i = 0; i < count; i++) {
-    const typeRoll = Math.random();
+    const typeRoll = random();
     let type: Disturbance['type'];
     let position: Vec3;
     let velocity: Vec3;
@@ -147,7 +148,7 @@ export function generateDisturbances(
       rcs = randomInRange(1, 10);
     } else {
       // Noise / cloud
-      type = Math.random() > 0.5 ? 'noise' : 'cloud';
+      type = random() > 0.5 ? 'noise' : 'cloud';
       position = {
         x: randomInRange(-areaSize / 2, areaSize / 2),
         y: randomInRange(-areaSize / 2, areaSize / 2),

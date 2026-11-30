@@ -1,3 +1,4 @@
+import { random } from './random';
 import { Vec3, Vec2 } from '../types';
 
 export function distance3D(a: Vec3, b: Vec3): number {
@@ -31,13 +32,13 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function gaussianNoise(mean: number = 0, stddev: number = 1): number {
-  const u1 = Math.random();
-  const u2 = Math.random();
+  const u1 = random();
+  const u2 = random();
   return mean + stddev * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 }
 
 export function randomInRange(min: number, max: number): number {
-  return min + Math.random() * (max - min);
+  return min + random() * (max - min);
 }
 
 export function azimuthBetween(from: Vec3, to: Vec3): number {
@@ -50,7 +51,7 @@ export function elevationBetween(from: Vec3, to: Vec3): number {
 }
 
 export function generateId(): string {
-  return Math.random().toString(36).substring(2, 9);
+  return random().toString(36).substring(2, 9);
 }
 
 export function bearingDeg(from: Vec3, to: Vec3): number {

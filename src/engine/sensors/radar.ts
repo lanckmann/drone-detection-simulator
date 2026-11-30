@@ -1,3 +1,4 @@
+import { random } from '../random';
 import {
   RadarConfig, RadarReading, RadarContact,
   DroneState, Disturbance, EnvironmentConfig, Vec3
@@ -78,14 +79,14 @@ export function simulateRadar(
   }
 
   // Generate clutter contacts
-  const numClutter = Math.floor(clutterFactor * 10 * Math.random());
+  const numClutter = Math.floor(clutterFactor * 10 * random());
   for (let i = 0; i < numClutter; i++) {
     contacts.push({
-      range: Math.random() * config.maxRange,
-      azimuth: (Math.random() - 0.5) * 360,
-      elevation: (Math.random() - 0.5) * 30,
+      range: random() * config.maxRange,
+      azimuth: (random() - 0.5) * 360,
+      elevation: (random() - 0.5) * 30,
       velocity: gaussianNoise(0, 2),
-      rcs: Math.random() * config.minDetectableRCS * 5,
+      rcs: random() * config.minDetectableRCS * 5,
       confidence: clamp(gaussianNoise(0.15, 0.1), 0.05, 0.3),
       isClutter: true,
     });
@@ -102,9 +103,9 @@ export function simulateRadar(
 
     const azimuth = azimuthBetween(SENSOR_ORIGIN, d.position) * (180 / Math.PI);
     const elevation = elevationBetween(SENSOR_ORIGIN, d.position) * (180 / Math.PI);
-    const radialVelocity = velocityMagnitude(d.velocity) * (Math.random() > 0.5 ? 1 : -1);
+    const radialVelocity = velocityMagnitude(d.velocity) * (random() > 0.5 ? 1 : -1);
 
-    if (Math.random() < 0.3) {
+    if (random() < 0.3) {
       contacts.push({
         range: dist + gaussianNoise(0, dist * 0.03),
         azimuth: azimuth + gaussianNoise(0, 2),

@@ -1,3 +1,4 @@
+import { random } from './random';
 import {
   DroneConfig, DroneState, DroneType, FlightBehavior, Vec3, SimulationTime
 } from '../types';
@@ -167,7 +168,7 @@ export function updateDrone(drone: DroneState, time: SimulationTime, windSpeed: 
     }
     case 'erratic': {
       // Random direction changes
-      if (Math.random() < 0.05) {
+      if (random() < 0.05) {
         const angle = randomInRange(0, Math.PI * 2);
         newVel.x = Math.cos(angle) * config.speed;
         newVel.y = Math.sin(angle) * config.speed;
@@ -177,7 +178,7 @@ export function updateDrone(drone: DroneState, time: SimulationTime, windSpeed: 
     }
     case 'evasive': {
       // Periodic sharp turns
-      if (Math.random() < 0.03) {
+      if (random() < 0.03) {
         const turnAngle = randomInRange(-Math.PI / 2, Math.PI / 2);
         const cos = Math.cos(turnAngle);
         const sin = Math.sin(turnAngle);
@@ -215,7 +216,7 @@ export function updateDrone(drone: DroneState, time: SimulationTime, windSpeed: 
       const flapEffect = Math.sin(phase * 8) * 0.5;
       newVel.z += flapEffect + gaussianNoise(0, 0.3);
       // Gentle sinusoidal path
-      if (Math.random() < 0.04) {
+      if (random() < 0.04) {
         const turnAngle = randomInRange(-Math.PI / 4, Math.PI / 4);
         const cos = Math.cos(turnAngle);
         const sin = Math.sin(turnAngle);
@@ -223,7 +224,7 @@ export function updateDrone(drone: DroneState, time: SimulationTime, windSpeed: 
         newVel.y = velocity.x * sin + velocity.y * cos;
       }
       // Occasional glide (reduce vertical oscillation)
-      if (Math.random() < 0.02) {
+      if (random() < 0.02) {
         newVel.z *= 0.1;
       }
       break;

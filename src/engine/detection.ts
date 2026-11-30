@@ -18,7 +18,10 @@ export function detectFromCamera(reading: CameraReading, timestamp: number): Det
       const estimatedDist = clamp(459 / (d.pixelSize + 0.5), 20, 2000);
       const fovRad = 2.09; // 120° in radians
       const angleX = ((d.boundingBox.x + d.boundingBox.w / 2) / 1920 - 0.5) * fovRad;
-      const angleY = (0.5 - (d.boundingBox.y + d.boundingBox.h / 2) / 1080) * (fovRad * 0.5625);
+      // The camera model projects elevation with the same scale as azimuth
+      // (elevation / fovRad of the image height), so it is read back the same way.
+      // Multiplying by the 9:16 ratio here used to shrink every elevation to 56 %.
+      const angleY = (0.5 - (d.boundingBox.y + d.boundingBox.h / 2) / 1080) * fovRad;
 
       return {
         id: `det-cam-${generateId()}`,

@@ -10,6 +10,77 @@ interface FusionCandidate {
   sensorSources: Set<string>;
 }
 
+const RANGING_SENSORS = new Set(['radar', 'lidar']);
+const DEG = Math.PI / 180;
+
+function isRanged(det: Detection): boolean {
+  return det.sensorSources.some(s => RANGING_SENSORS.has(s));
+}
+
+function azimuthOf(p: Vec3): number {
+  return Math.atan2(p.x, p.y);
+}
+
+function elevationOf(p: Vec3): number {
+  return Math.atan2(p.z, Math.hypot(p.x, p.y));
+}
+
+function angleDiff(a: number, b: number): number {
+  const d = Math.abs(a - b) % (2 * Math.PI);
+  return d > Math.PI ? 2 * Math.PI - d : d;
+}
+
+// How badly an angle-only detection disagrees with a position, on the axes its sensor
+// measures. Below 1 means "same object"; each gate is a few times the sensor's noise.
+function mismatch(det: Detection, position: Vec3): number {
+  const source = det.sensorSources[0];
+  if (source === 'camera') {
+    // Camera: direction (azimuth and elevation) is good, range is a guess.
+    return Math.max(
+      angleDiff(azimuthOf(det.position), azimuthOf(position)) / (8 * DEG),
+      angleDiff(elevationOf(det.position), elevationOf(position)) / (8 * DEG),
+    );
+  }
+  if (source === 'thermal') {
+    // Thermal: lateral offset and height are good, depth is a guess.
+    // Its noise grows with the guessed depth (8 % laterally, 5 % in height), which can
+    // reach 1000 m: the gates are three standard deviations at that range.
+    return Math.max(
+      Math.abs(det.position.x - position.x) / 240,
+      Math.abs(det.position.z - position.z) / 150,
+    );
+  }
+  if (source === 'acoustic') {
+    // Acoustic: bearing only, and a coarse one.
+    return angleDiff(azimuthOf(det.position), azimuthOf(position)) / (25 * DEG);
+  }
+  return distance3D(det.position, position) / FUSION_DISTANCE_THRESHOLD;
+}
+
+function addByPosition(candidates: FusionCandidate[], det: Detection): void {
+  for (const cand of candidates) {
+    if (distance3D(cand.position, det.position) < FUSION_DISTANCE_THRESHOLD) {
+      cand.detections.push(det);
+      const totalConf = cand.confidence + det.confidence;
+      cand.position = {
+        x: (cand.position.x * cand.confidence + det.position.x * det.confidence) / totalConf,
+        y: (cand.position.y * cand.confidence + det.position.y * det.confidence) / totalConf,
+        z: (cand.position.z * cand.confidence + det.position.z * det.confidence) / totalConf,
+      };
+      det.sensorSources.forEach(s => cand.sensorSources.add(s));
+      // Boost confidence with multi-sensor agreement
+      cand.confidence = clamp(totalConf * 1.1, 0, 1);
+      return;
+    }
+  }
+  candidates.push({
+    detections: [det],
+    position: { ...det.position },
+    confidence: det.confidence,
+    sensorSources: new Set(det.sensorSources),
+  });
+}
+
 // Fuse detections from multiple sensors into consolidated detections
 export function fuseDetections(
   individualDetections: Detection[],
@@ -17,40 +88,42 @@ export function fuseDetections(
 ): Detection[] {
   if (individualDetections.length === 0) return [];
 
-  // Group detections by spatial proximity
+  // Radar and lidar measure range. Camera, thermal and acoustic do not: they only guess
+  // it from apparent size or loudness, so their 3D position can be hundreds of metres
+  // off. Comparing positions would then split one drone into several objects.
+  // So: range-measuring detections are grouped by position first, and each of the
+  // others is attached to a group by the quantities its sensor does measure well.
+  const ranged = individualDetections.filter(isRanged);
+  const angleOnly = individualDetections.filter(d => !isRanged(d));
+
   const candidates: FusionCandidate[] = [];
+  for (const det of ranged) addByPosition(candidates, det);
 
-  for (const det of individualDetections) {
-    let merged = false;
-
+  const leftovers: Detection[] = [];
+  for (const det of angleOnly) {
+    let best: FusionCandidate | null = null;
+    let bestScore = 1;
     for (const cand of candidates) {
-      const dist = distance3D(cand.position, det.position);
-      if (dist < FUSION_DISTANCE_THRESHOLD) {
-        cand.detections.push(det);
-        // Weighted average position
-        const totalConf = cand.confidence + det.confidence;
-        cand.position = {
-          x: (cand.position.x * cand.confidence + det.position.x * det.confidence) / totalConf,
-          y: (cand.position.y * cand.confidence + det.position.y * det.confidence) / totalConf,
-          z: (cand.position.z * cand.confidence + det.position.z * det.confidence) / totalConf,
-        };
-        det.sensorSources.forEach(s => cand.sensorSources.add(s));
-        // Boost confidence with multi-sensor agreement
-        cand.confidence = clamp(totalConf * 1.1, 0, 1);
-        merged = true;
-        break;
+      const score = mismatch(det, cand.position);
+      if (score < bestScore) {
+        bestScore = score;
+        best = cand;
       }
     }
-
-    if (!merged) {
-      candidates.push({
-        detections: [det],
-        position: { ...det.position },
-        confidence: det.confidence,
-        sensorSources: new Set(det.sensorSources),
-      });
+    if (best) {
+      // Corroborates the object, but must not drag its position.
+      best.detections.push(det);
+      det.sensorSources.forEach(s => best!.sensorSources.add(s));
+      best.confidence = clamp((best.confidence + det.confidence) * 1.1, 0, 1);
+    } else {
+      leftovers.push(det);
     }
   }
+
+  // With no radar or lidar contact to anchor to, fall back to grouping by position.
+  const unanchored: FusionCandidate[] = [];
+  for (const det of leftovers) addByPosition(unanchored, det);
+  candidates.push(...unanchored);
 
   // Convert fusion candidates to consolidated detections
   return candidates.map(cand => {

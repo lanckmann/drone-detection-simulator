@@ -4,7 +4,7 @@ import {
 } from '../types';
 import {
   AdvancedSimulationState, JammerDroneState, JammingType,
-  ScenarioConfig, InterceptionAction, RFReading
+  ScenarioConfig, ScenarioDroneSpawn, ScenarioBirdSpawn, InterceptionAction, RFReading
 } from '../types/advanced';
 import { createEnvironment, generateDisturbances, updateDisturbances } from './environment';
 import { spawnDrone, updateDrone, isDroneInBounds } from './drones';
@@ -97,6 +97,31 @@ export function tick(state: SimulationState, realDt: number): SimulationState {
   // === Update birds ===
   let birds = adv.birds.map(b => updateBird(b, time, state.environment.windSpeed));
   birds = birds.filter(b => isBirdInBounds(b));
+
+  // === Scenario: release the spawns whose delay has elapsed ===
+  if (adv.scenarioSpawnQueue.some(q => !q.spawned && q.time <= adv.scenarioElapsed)) {
+    adv.scenarioSpawnQueue = adv.scenarioSpawnQueue.map(entry => {
+      if (entry.spawned || entry.time > adv.scenarioElapsed) return entry;
+      if (entry.isBird) {
+        const bs = entry.spawn as ScenarioBirdSpawn;
+        birds = [...birds, ...spawnBirds(bs.species, bs.behavior, bs.count)];
+      } else {
+        const ds = entry.spawn as ScenarioDroneSpawn;
+        const spawned = spawnDrone(ds.type as DroneType, time.elapsed);
+        if (ds.isJammer && ds.jammingType) {
+          jammerDrones = [...jammerDrones, ...spawned.map(d => createJammerDrone(d, ds.jammingType!))];
+        } else {
+          drones = [...drones, ...spawned];
+        }
+        newEvents.push({
+          id: `evt-${generateId()}`, timestamp: time.elapsed,
+          type: 'scenario_event',
+          message: `Scénario : ${ds.type} entre dans la zone`,
+        });
+      }
+      return { ...entry, spawned: true };
+    });
+  }
 
   // === Compute jamming effects ===
   const jammingEffects = computeJammingEffects(jammerDrones, time);
@@ -319,6 +344,12 @@ export function launchInterceptionAction(
   };
 }
 
+// A 'swarm' spawn already creates several drones in one call, so its count is not
+// multiplied again; every other type is spawned once per unit.
+function spawnCalls(ds: ScenarioDroneSpawn): number {
+  return ds.type === 'swarm' ? 1 : ds.count;
+}
+
 export function activateScenario(state: SimulationState, scenario: ScenarioConfig): SimulationState {
   // Reset and apply scenario
   let newState = createInitialState();
@@ -334,13 +365,15 @@ export function activateScenario(state: SimulationState, scenario: ScenarioConfi
   // Spawn immediate drones
   for (const ds of scenario.drones) {
     if (ds.delay <= 0) {
-      const spawned = spawnDrone(ds.type as DroneType, 0);
-      if (ds.isJammer && ds.jammingType) {
-        newState.advanced.jammerDrones.push(
-          ...spawned.map(d => createJammerDrone(d, ds.jammingType!))
-        );
-      } else {
-        newState.drones.push(...spawned);
+      for (let i = 0; i < spawnCalls(ds); i++) {
+        const spawned = spawnDrone(ds.type as DroneType, 0);
+        if (ds.isJammer && ds.jammingType) {
+          newState.advanced.jammerDrones.push(
+            ...spawned.map(d => createJammerDrone(d, ds.jammingType!))
+          );
+        } else {
+          newState.drones.push(...spawned);
+        }
       }
     }
   }
@@ -356,7 +389,7 @@ export function activateScenario(state: SimulationState, scenario: ScenarioConfi
   const queue: typeof newState.advanced.scenarioSpawnQueue = [];
   for (const ds of scenario.drones) {
     if (ds.delay > 0) {
-      for (let i = 0; i < ds.count; i++) {
+      for (let i = 0; i < spawnCalls(ds); i++) {
         queue.push({ time: ds.delay, spawned: false, spawn: ds, isBird: false });
       }
     }

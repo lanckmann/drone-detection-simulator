@@ -1,3 +1,4 @@
+import { random } from '../random';
 import { DroneState, Vec3 } from '../../types';
 import {
   RFSensorConfig, RFReading, RFSignal, JammingIndicator,
@@ -92,7 +93,7 @@ export function simulateRF(
     } else {
       // Autonomous drone: no RF emission - harder to detect via RF
       // Might still detect minimal electronic noise at very close range
-      if (dist < 100 && Math.random() < 0.05) {
+      if (dist < 100 && random() < 0.05) {
         signals.push({
           frequencyMHz: gaussianNoise(2400, 200),
           signalStrength: clamp(gaussianNoise(0.05, 0.02), 0, 0.15),
@@ -152,7 +153,7 @@ export function simulateRF(
         jammingIndicators.push({
           band: jammer.jammingConfig.affectedBands[0] || 'unknown',
           severity,
-          type: Math.random() < 0.7 ? jammer.jammingConfig.type : 'unknown',
+          type: random() < 0.7 ? jammer.jammingConfig.type : 'unknown',
           estimatedBearing: bearingDeg(SENSOR_ORIGIN, jammer.position) + gaussianNoise(0, 8),
           estimatedRange: dist + gaussianNoise(0, dist * 0.2),
           confidence: clamp(severity * 0.8 + gaussianNoise(0, 0.1), 0.1, 0.95),

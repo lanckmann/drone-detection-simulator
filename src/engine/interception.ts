@@ -1,3 +1,4 @@
+import { random } from './random';
 import { Vec3, Track, SimulationTime } from '../types';
 import {
   InterceptionMission, InterceptionConfig, InterceptionAction,
@@ -143,7 +144,7 @@ export function updateInterceptions(
           newMission.status = 'locked';
           // After lock, determine outcome
           if (elapsed > mission.reactionTime + 8) {
-            const roll = Math.random();
+            const roll = random();
             if (roll < mission.successProbability) {
               newMission.status = 'success';
               newMission.outcome = 'neutralized';
@@ -188,7 +189,7 @@ export function updateInterceptions(
 
             if (interceptDist < 15) {
               // Close enough to engage
-              const roll = Math.random();
+              const roll = random();
               if (roll < mission.successProbability) {
                 newMission.status = 'success';
                 newMission.outcome = 'neutralized';
@@ -220,7 +221,7 @@ export function updateInterceptions(
         } else if (targetDist <= config.electronicRange) {
           newMission.status = 'engaging';
           if (elapsed > mission.reactionTime + 3) {
-            const roll = Math.random();
+            const roll = random();
             const effectiveProb = mission.successProbability * (mission.jammingImpact > 0.3 ? 0.4 : 1);
             if (roll < effectiveProb) {
               newMission.status = 'success';

@@ -1,3 +1,4 @@
+import { random } from './random';
 import { Vec3, SimulationTime } from '../types';
 import {
   BirdState, BirdConfig, BirdSpecies, BirdBehavior
@@ -102,7 +103,7 @@ export function spawnBirds(
       };
     } else if (behavior === 'migrating') {
       // Start from edge, fly across
-      const edge = Math.random() > 0.5 ? -1 : 1;
+      const edge = random() > 0.5 ? -1 : 1;
       position = {
         x: edge * areaSize * 0.9,
         y: randomInRange(-areaSize * 0.5, areaSize * 0.5),
@@ -158,7 +159,7 @@ export function updateBird(bird: BirdState, time: SimulationTime, windSpeed: num
   switch (config.behavior) {
     case 'solo_flight': {
       // Gentle random turns
-      if (Math.random() < 0.03) {
+      if (random() < 0.03) {
         const turn = gaussianNoise(0, Math.PI / 6);
         const cos = Math.cos(turn);
         const sin = Math.sin(turn);
@@ -182,7 +183,7 @@ export function updateBird(bird: BirdState, time: SimulationTime, windSpeed: num
       break;
     }
     case 'diving': {
-      if (Math.random() < 0.02 && position.z > 30) {
+      if (random() < 0.02 && position.z > 30) {
         newVel.z = -config.speed * 0.8;
       } else if (position.z < 20) {
         newVel.z = config.speed * 0.4;

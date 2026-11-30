@@ -1,3 +1,4 @@
+import { random } from '../random';
 import {
   ThermalConfig, ThermalReading, ThermalHotspot,
   DroneState, Disturbance, EnvironmentConfig, Vec3
@@ -88,7 +89,7 @@ export function simulateThermal(
     if (apparent < config.sensitivity * 2) continue;
 
     // Some false positives from hot objects
-    if (Math.random() < 0.15) {
+    if (random() < 0.15) {
       const nx = (d.position.x / config.range + 0.5) * config.resolution.x;
       const ny = (0.5 - d.position.z / config.range) * config.resolution.y;
 

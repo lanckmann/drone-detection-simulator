@@ -1,3 +1,4 @@
+import { random } from '../random';
 import {
   AcousticConfig, AcousticReading, AcousticSignal,
   DroneState, Disturbance, EnvironmentConfig, Vec3
@@ -56,7 +57,7 @@ export function simulateAcoustic(
 
     const bearing = bearingDeg(SENSOR_ORIGIN, drone.position);
     const freqRange = DRONE_FREQUENCY_SIGNATURES[drone.config.type] || [2000, 5000];
-    const freqPeak = freqRange[0] + Math.random() * (freqRange[1] - freqRange[0]);
+    const freqPeak = freqRange[0] + random() * (freqRange[1] - freqRange[0]);
 
     // Confidence based on SNR and distance
     let confidence = clamp(snr * 0.5 * (1 - dist / config.range) + 0.1, 0, 1);
@@ -85,7 +86,7 @@ export function simulateAcoustic(
     const rawIntensity = d.acousticSignature / (1 + (dist / 50) ** 2);
     if (rawIntensity < effectiveBgNoise * 0.5) continue;
 
-    if (Math.random() < 0.2) {
+    if (random() < 0.2) {
       const bearing = bearingDeg(SENSOR_ORIGIN, d.position);
       signals.push({
         bearing: bearing + gaussianNoise(0, 10),

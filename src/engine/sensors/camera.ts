@@ -1,3 +1,4 @@
+import { random } from '../random';
 import {
   CameraConfig, CameraReading, CameraDetection,
   DroneState, Disturbance, EnvironmentConfig, Vec3
@@ -47,11 +48,14 @@ export function simulateCamera(
     if (dist > config.range * visibilityFactor) continue;
 
     // Check FOV
-    const azimuth = Math.abs(azimuthBetween(SENSOR_ORIGIN, drone.position));
-    if (azimuth > fovRad / 2) continue;
+    // Signed azimuth: the sign says which side of the image the drone is on.
+    // (Taking the absolute value here used to mirror every drone on the left
+    // onto the right half of the picture.)
+    const azimuth = azimuthBetween(SENSOR_ORIGIN, drone.position);
+    if (Math.abs(azimuth) > fovRad / 2) continue;
 
     // Occlusion check
-    if (Math.random() < config.occlusionProbability) continue;
+    if (random() < config.occlusionProbability) continue;
 
     // Calculate apparent pixel size based on distance and drone physical size
     const angularSize = drone.config.size / dist;
@@ -110,7 +114,7 @@ export function simulateCamera(
       case 'cloud': fpProb = 0.01; label = 'cloud'; break;
     }
 
-    if (Math.random() < fpProb) {
+    if (random() < fpProb) {
       const elevation = elevationBetween(SENSOR_ORIGIN, dist.position);
       const bx = (azimuth / fovRad + 0.5) * config.resolution.x;
       const by = (0.5 - elevation / fovRad) * config.resolution.y;

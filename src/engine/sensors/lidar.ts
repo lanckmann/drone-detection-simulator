@@ -1,3 +1,4 @@
+import { random } from '../random';
 import {
   LidarConfig, LidarReading, LidarCluster,
   DroneState, Disturbance, EnvironmentConfig, Vec3
@@ -49,7 +50,7 @@ export function simulateLidar(
 
     if (expectedPoints < 2) continue;
 
-    const actualPoints = Math.max(2, Math.floor(expectedPoints * (1 - config.noiseLevel * Math.random())));
+    const actualPoints = Math.max(2, Math.floor(expectedPoints * (1 - config.noiseLevel * random())));
 
     // Bounding size with noise
     const sizeNoise = gaussianNoise(0, drone.config.size * 0.1);
@@ -93,7 +94,7 @@ export function simulateLidar(
 
     if (expectedPoints < 3) continue;
 
-    if (Math.random() < 0.15) {
+    if (random() < 0.15) {
       clusters.push({
         centroid: {
           x: d.position.x + gaussianNoise(0, 2),
@@ -113,7 +114,7 @@ export function simulateLidar(
 
   // Random noise clusters (weather particles etc.)
   if (env.weather === 'rain' || env.weather === 'fog') {
-    const noiseCount = Math.floor(Math.random() * 3);
+    const noiseCount = Math.floor(random() * 3);
     for (let i = 0; i < noiseCount; i++) {
       clusters.push({
         centroid: {
@@ -121,7 +122,7 @@ export function simulateLidar(
           y: gaussianNoise(0, effectiveRange * 0.3),
           z: Math.abs(gaussianNoise(50, 50)),
         },
-        pointCount: Math.floor(Math.random() * 5) + 2,
+        pointCount: Math.floor(random() * 5) + 2,
         boundingSize: {
           x: gaussianNoise(2, 1),
           y: gaussianNoise(2, 1),
